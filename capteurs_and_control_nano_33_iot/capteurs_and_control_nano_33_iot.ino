@@ -1,29 +1,11 @@
- #include <DHT.h>
-#include <DHT_U.h>
+#include <DHT.h>
 #include <Adafruit_SGP30.h>
 #include <Wire.h>
 
-// // Définir le GPIO de sortie PWM pour le contrôle du ventilateur
-// const int fanPWMPin = 5; // Utilisez un GPIO disponible sur votre ESP32-C3U, par exemple GPIO5
-// const int fanTachPin = 4; // GPIO pour la broche tachymétrique (RPM) du ventilateur
-// const int relaiFan = 3;
-
-// volatile unsigned long lastPulseTime = 0; // Temps de la dernière impulsion en micros
-// volatile unsigned long pulseInterval = 0; // Intervalle entre les deux dernières impulsions en micros
-// volatile bool newPulseDetected = false;   // Drapeau pour signaler une nouvelle impulsion
-
-// --- Constantes pour le calcul du RPM ---
-// Pour la plupart des ventilateurs 4 broches, il y a 2 impulsions par tour.
-// Si on déclenche sur CHANGE (front montant et descendant), on a 4 détections par tour.
-// Si on déclenche sur FALLING (front descendant), on a 2 détections par tour.
-// Choisissons FALLING pour simplifier le calcul et avoir la période d'une impulsion complète.
-// const float pulsesPerRevolution = 2.0; // Vérifiez la datasheet de votre ventilateur, c'est généralement 2.
-
-// Paramètres PWM
-// const int freq = 25000;      // Fréquence PWM en Hz (25kHz est une bonne valeur pour les ventilateurs, évite le bruit audible)
-// const int ledChannel = 0;   // Canal LEDC (0-15) - L'ESP32 a plusieurs canaux LEDC
-// const int resolution = 8;   // Résolution PWM (8 bits pour 0-255, 10 bits pour 0-1023, etc.)
-const int DHTPIN = 6;
+const int DHTPIN = 14;
+const int relaiFan = 15;
+const int fanTachPin = 16;
+const int fanPWMPin = 17;
 
 // --- Paramètres du capteur DHT22 ---
 #define DHTTYPE DHT22      // Spécifier le type de capteur : DHT11, DHT21, DHT22
@@ -44,35 +26,21 @@ uint16_t tvoc = 0;
 uint16_t co2 = 0;
 Adafruit_SGP30 sgp;
 
-// void IRAM_ATTR detectPulse() {
-//   unsigned long currentTime = micros();
-//   if (lastPulseTime != 0) { // Pour éviter un calcul avec le premier déclenchement
-//     pulseInterval = currentTime - lastPulseTime;
-//     newPulseDetected = true;
-//   }
-//   lastPulseTime = currentTime;
-// }
-
 void setup() {
-  Serial.begin(9600);
-  Serial1.begin(115200);
+  Serial1.begin(9600);
+  Serial.begin(115200);
+  Serial.println("config");
 
-  // Configurer et attacher le canal LEDC au GPIO spécifié
-  // Utilisation de ledcAttachChannel() qui regroupe la configuration et l'attachement
-  // if (!ledcAttachChannel(fanPWMPin, freq, resolution, ledChannel)) {
-  //   Serial.println("Erreur: Impossible d'attacher le pin au canal LEDC.");
-  //   while(1); // Arrêter l'exécution si l'attachement échoue
-  // }
-  // pinMode(relaiFan, OUTPUT);
-  // digitalWrite(relaiFan, LOW);
-  // pinMode(fanTachPin, INPUT_PULLUP); // Activer la résistance de PULLUP interne
+  pinMode(relaiFan, OUTPUT);
+  digitalWrite(relaiFan, LOW);
+  pinMode(fanTachPin, INPUT_PULLUP); // Activer la résistance de PULLUP interne
   // attachInterrupt(digitalPinToInterrupt(fanTachPin), detectPulse, FALLING);
 
   // Serial.println("LED Channel configuré et attaché au pin.");
   // ledcWriteChannel(ledChannel, vitesse);
 
-  // dht.begin();
-  // Serial.println("DHT init");
+  dht.begin();
+  Serial.println("DHT init");
 
   // Wire.begin();
   // if (!sgp.begin()) {
@@ -87,19 +55,19 @@ void loop() {
     new_vitesse = Serial1.parseInt();
     Serial.println(new_vitesse);
   }
-  // if (new_vitesse > 0 ) {
-  //   if (vitesse == 0)
-  //     digitalWrite(relaiFan, HIGH);
-  //   vitesse = new_vitesse;
-  // } else {
-  //   if (new_vitesse == -1) {
-  //     digitalWrite(relaiFan, HIGH);
-  //     autoVitesse();
-  //   } else if (new_vitesse == -2) {
-  //     vitesse = 0;
-  //     digitalWrite(relaiFan, LOW);
-  //   }
-  // }
+  if (new_vitesse > 0 ) {
+    if (vitesse == 0)
+      digitalWrite(relaiFan, HIGH);
+    vitesse = new_vitesse;
+  } else {
+    if (new_vitesse == -1) {
+      digitalWrite(relaiFan, HIGH);
+      autoVitesse();
+    } else if (new_vitesse == -2) {
+      vitesse = 0;
+      digitalWrite(relaiFan, LOW);
+    }
+  }
   // ledcWriteChannel(ledChannel, vitesse); // Utilisation de ledcWriteChannel pour définir le cycle de service
   
   // // --- Lecture et affichage du RPM ---
@@ -136,9 +104,9 @@ void loop() {
   //        pulseInterval = 0;
   //     }
   // }
-  // readDHT22();
+  readDHT22();
   // readTVOC();
-  // sendCOM();
+  sendCOM();
 }
 
 // --- Fonction utilitaire pour calculer l'humidité absolue (requise par SGP30.setHumidity) ---
@@ -185,20 +153,20 @@ void readTVOC() {
 }
 
 void sendCOM() {
-  Serial.print("RPM:");
-  Serial.println(rpm);
+  Serial1.print("RPM:");
+  Serial1.println(rpm);
   delay(100);
-  Serial.print("temp:");
-  Serial.println(temp);
+  Serial1.print("temp:");
+  Serial1.println(temp);
   delay(100);
-  Serial.print("hygro:");
-  Serial.println(hygro);
+  Serial1.print("hygro:");
+  Serial1.println(hygro);
   delay(100);
-  Serial.print("tvoc:");
-  Serial.println(tvoc);
+  Serial1.print("tvoc:");
+  Serial1.println(tvoc);
   delay(100);
-  Serial.print("co2:");
-  Serial.println(co2);
+  Serial1.print("co2:");
+  Serial1.println(co2);
   delay(100);
 }
 
